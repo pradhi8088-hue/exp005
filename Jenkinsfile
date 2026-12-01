@@ -1,24 +1,31 @@
+
 pipeline {
     agent any
 
     environment {
         DOCKER_IMAGE = 'vvcepradhi/exp5repo'
-        DOCKER_CREDENTIALS = 'dockerhub_credentials'
     }
 
     stages {
-
-        stage('Checkout') {
-            steps {
-                git branch: 'main',
-                    url: 'https://github.com/nehhaaa58/exp5-2.git'
-            }
-        }
 
         stage('Build Application') {
             steps {
                 echo 'Building the application...'
                 bat 'dir'
+            }
+        }
+
+        stage('Docker Login') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub_credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
+                    bat 'echo %DOCKER_PASS% | docker login -u %DOCKER_USER% --password-stdin'
+                }
             }
         }
 
@@ -30,22 +37,16 @@ pipeline {
 
         stage('Push Docker Image') {
             steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'dockerhub_credentials',
-                        usernameVariable: 'DOCKER_USER',
-                        passwordVariable: 'DOCKER_PASS'
-                    )
-                ]) {
-                    bat 'docker login -u %DOCKER_USER% -p %DOCKER_PASS%'
-                    bat 'docker push %DOCKER_IMAGE%:latest'
-                    bat 'docker logout'
-                }
+                bat 'docker push %DOCKER_IMAGE%:latest'
             }
         }
     }
 
     post {
+        always {
+            bat 'docker logout'
+        }
+
         success {
             echo 'Pipeline executed successfully!'
         }
